@@ -1,0 +1,6 @@
+{
+  "name": "نورة كوفي | Noura Coffee",
+  "description": "نورة كوفي — قهوة سودانية فاخرة محمّصة بعناية، متجر طلب مباشر عبر الواتساب.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

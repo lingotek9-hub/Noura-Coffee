@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+@theme {
+  --color-espresso: #1A0B02;
+  --color-espresso-deep: #120701;
+  --color-espresso-light: #2B160A;
+  --color-caramel: #8C4A23;
+  --color-caramel-light: #A85F32;
+  --color-latte: #F2E3D5;
+  --color-latte-dim: #D8C3AE;
+  --color-gold: #D4AF37;
+  --color-gold-soft: #E8C874;
+  --color-gold-dim: #9C7F3B;
+  --color-whatsapp: #25D366;
+
+  --font-display: "Cairo", system-ui, sans-serif;
+  --font-body: "Tajawal", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #1A0B02;
+  color: #F2E3D5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #1A0B02;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #D4AF37, #8C4A23);
+  border-radius: 999px;
+}
+
+:focus-visible {
+  outline: 2px solid #D4AF37;
+  outline-offset: 3px;
+}
+
+.bg-espresso-fade {
+  background: radial-gradient(
+      circle at 28% 22%,
+      rgba(140, 74, 35, 0.28) 0%,
+      rgba(43, 22, 10, 0.14) 38%,
+      transparent 65%
+    ),
+    linear-gradient(180deg, #1A0B02 0%, #261207 46%, #3E1F0E 78%, #1A0B02 100%);
+}
+
+.text-gradient-gold {
+  background-image: linear-gradient(90deg, #E8C874 0%, #D4AF37 52%, #B58E2B 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@layer components {
+  /* Layered translucent glass surface without backdrop-filter over WebGL */
+  .glass-card {
+    background: linear-gradient(
+      145deg,
+      rgba(43, 22, 10, 0.84) 0%,
+      rgba(26, 11, 2, 0.74) 55%,
+      rgba(140, 74, 35, 0.2) 100%
+    );
+    border: 1px solid rgba(212, 175, 55, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(242, 227, 213, 0.14),
+      0 24px 48px -20px rgba(8, 3, 1, 0.78);
+  }
+
+  .glass-card-featured {
+    background: linear-gradient(
+      150deg,
+      rgba(62, 31, 14, 0.9) 0%,
+      rgba(28, 12, 3, 0.82) 56%,
+      rgba(212, 175, 55, 0.14) 100%
+    );
+    border: 1px solid rgba(212, 175, 55, 0.48);
+    box-shadow:
+      inset 0 1px 0 rgba(232, 200, 116, 0.25),
+      0 28px 56px -22px rgba(0, 0, 0, 0.85),
+      0 0 42px -18px rgba(212, 175, 55, 0.28);
+  }
+}
+
+.glass-nav {
+  background: linear-gradient(
+    90deg,
+    rgba(24, 10, 2, 0.94) 0%,
+    rgba(43, 22, 10, 0.9) 50%,
+    rgba(24, 10, 2, 0.94) 100%
+  );
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 227, 213, 0.12),
+    0 12px 32px -12px rgba(0, 0, 0, 0.65);
+}
+
+.pattern-divider {
+  height: 22px;
+  opacity: 0.78;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='22' viewBox='0 0 220 22' fill='none'%3E%3Crect x='4' y='4' width='14' height='14' stroke='%23D4AF37' stroke-width='1.5'/%3E%3Crect x='8' y='8' width='6' height='6' stroke='%23D4AF37' stroke-width='1.2'/%3E%3Ccircle cx='11' cy='11' r='1.3' fill='%23E8C874'/%3E%3Cpath d='M30 4H44L30 18H44Z' stroke='%23D4AF37' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M56 5H70M56 11H70M56 17H70' stroke='%238C4A23' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M82 5L90 11L82 17M90 5L98 11L90 17' stroke='%23D4AF37' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cellipse cx='114' cy='11' rx='5.5' ry='8' fill='%23D4AF37'/%3E%3Cpath d='M114 4C112.4 8 115.6 14 114 18' stroke='%231A0B02' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M130 11L138 4L146 11L138 18Z' stroke='%238C4A23' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='138' cy='11' r='1.8' fill='%23D4AF37'/%3E%3Cpath d='M158 5V17M164 5V17M170 5V17' stroke='%23D4AF37' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M182 4L196 18M196 4L182 18M182 4H196M182 18H196' stroke='%238C4A23' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M206 16C206 10 214 10 214 16' stroke='%23D4AF37' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: center;
+  background-size: 220px 22px;
+}
+
+.shadow-gold-glow {
+  box-shadow: 0 0 36px -8px rgba(212, 175, 55, 0.45);
+}
+
+.hover-whatsapp-glow:hover {
+  box-shadow: 0 0 32px -4px rgba(37, 211, 102, 0.62);
+}
+
+/* Gentle once-per-section reveal that keeps content accessible without layout shift */
+[data-reveal] {
+  transition:
+    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}

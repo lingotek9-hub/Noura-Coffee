@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::selection {
+  background: #d4af37;
+  color: #1a0b02;
+}
+
+/* Thin gold scrollbar, matches the brand metal instead of the browser default */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #1a0b02;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #d4af37, #8c4a23);
+  border-radius: 999px;
+}
+
+:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 3px;
+}
+
+@layer utilities {
+  .text-gradient-gold {
+    background-image: linear-gradient(90deg, #e8c874 0%, #d4af37 50%, #9c7f3b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .glass {
+    background: linear-gradient(145deg, rgba(242, 227, 213, 0.08), rgba(242, 227, 213, 0.02));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(212, 175, 55, 0.18);
+  }
+
+  /* A thin strip echoing the Nubian triangle border on Noura's own label artwork,
+     used as a section divider instead of a generic hairline rule. */
+  .pattern-divider {
+    height: 14px;
+    opacity: 0.55;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpolygon points='0,14 7,0 14,14' fill='%23D4AF37'/%3E%3Cpolygon points='14,14 21,0 28,14' fill='%238C4A23'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-size: 28px 14px;
+  }
+}
