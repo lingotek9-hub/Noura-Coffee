@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Compass,
@@ -130,6 +130,7 @@ export default function RitualStudio({
   const [brew, setBrew] = useState<RecommenderBrewId>('jebena_traditional');
   const [taste, setTaste] = useState<RecommenderTasteId>('warm_ginger');
   const [justAddedRec, setJustAddedRec] = useState(false);
+  const addedRecTimerRef = useRef<number | null>(null);
 
   // Jebena Brew Guide & Timer state
   const [cups, setCups] = useState<number>(4);
@@ -146,22 +147,42 @@ export default function RitualStudio({
   );
 
   useEffect(() => {
-    if (!isRunning) return;
+    return () => {
+      if (addedRecTimerRef.current !== null) {
+        window.clearTimeout(addedRecTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Pure countdown tick (no nested state setters inside updater)
+  useEffect(() => {
+    if (!isRunning || secondsLeft <= 0) return;
     const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev > 1) return prev - 1;
-        // Auto-advance or stop at final stage
-        if (stageIndex < JEBENA_BREW_STAGES.length - 1) {
-          const nextIdx = stageIndex + 1;
-          setStageIndex(nextIdx);
-          return JEBENA_BREW_STAGES[nextIdx].durationSec;
-        }
-        setIsRunning(false);
-        return 0;
-      });
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [isRunning, stageIndex]);
+  }, [isRunning, secondsLeft]);
+
+  // Clean stage advancement when current stage reaches 00:00
+  useEffect(() => {
+    if (!isRunning || secondsLeft > 0) return;
+    if (stageIndex < JEBENA_BREW_STAGES.length - 1) {
+      const nextIdx = stageIndex + 1;
+      setStageIndex(nextIdx);
+      setSecondsLeft(JEBENA_BREW_STAGES[nextIdx].durationSec);
+    } else {
+      setIsRunning(false);
+    }
+  }, [isRunning, secondsLeft, stageIndex]);
+
+  const handleToggleTimer = () => {
+    if (!isRunning && secondsLeft === 0) {
+      setSecondsLeft(currentStage.durationSec);
+      setIsRunning(true);
+      return;
+    }
+    setIsRunning((r) => !r);
+  };
 
   const handleSelectStage = (index: number) => {
     const safeIdx = Math.max(0, Math.min(JEBENA_BREW_STAGES.length - 1, index));
@@ -187,7 +208,10 @@ export default function RitualStudio({
       recommendation.grind
     );
     setJustAddedRec(true);
-    window.setTimeout(() => setJustAddedRec(false), 1800);
+    if (addedRecTimerRef.current !== null) {
+      window.clearTimeout(addedRecTimerRef.current);
+    }
+    addedRecTimerRef.current = window.setTimeout(() => setJustAddedRec(false), 1800);
   };
 
   return (
@@ -212,21 +236,22 @@ export default function RitualStudio({
           <div
             role="tablist"
             aria-label="أدوات نورة كوفي التفاعلية"
-            className="mt-7 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-gold/30 bg-espresso-deep/90 p-1.5"
+            className="mt-7 grid w-full max-w-md grid-cols-2 items-center gap-1.5 rounded-2xl border border-gold/30 bg-espresso-deep/90 p-1.5 sm:inline-flex sm:w-auto sm:max-w-none"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'recommender'}
               onClick={() => setActiveTab('recommender')}
-              className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 font-display text-xs font-extrabold transition-all duration-150 sm:text-sm ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 font-display text-xs font-extrabold transition-all duration-150 sm:gap-2 sm:px-5 sm:text-sm ${
                 activeTab === 'recommender'
                   ? 'shadow-gold-glow bg-gradient-to-l from-gold-soft to-gold text-espresso-deep'
                   : 'text-latte-dim hover:text-latte'
               }`}
             >
               <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>مستشار اختيار القهوة</span>
+              <span className="sm:hidden">مستشار القهوة</span>
+              <span className="hidden sm:inline">مستشار اختيار القهوة</span>
             </button>
 
             <button
@@ -234,14 +259,15 @@ export default function RitualStudio({
               role="tab"
               aria-selected={activeTab === 'brewer'}
               onClick={() => setActiveTab('brewer')}
-              className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 font-display text-xs font-extrabold transition-all duration-150 sm:text-sm ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 font-display text-xs font-extrabold transition-all duration-150 sm:gap-2 sm:px-5 sm:text-sm ${
                 activeTab === 'brewer'
                   ? 'shadow-gold-glow bg-gradient-to-l from-gold-soft to-gold text-espresso-deep'
                   : 'text-latte-dim hover:text-latte'
               }`}
             >
               <Timer className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>دليل ومؤقت الجبنة السودانية</span>
+              <span className="sm:hidden">مؤقت الجبنة</span>
+              <span className="hidden sm:inline">دليل ومؤقت الجبنة السودانية</span>
             </button>
           </div>
         </div>
@@ -561,7 +587,7 @@ export default function RitualStudio({
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:justify-between">
                 <button
                   type="button"
-                  onClick={() => setIsRunning((r) => !r)}
+                  onClick={handleToggleTimer}
                   className="shadow-gold-glow inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-l from-gold-soft via-gold to-caramel px-5 py-2.5 font-display text-sm font-extrabold text-espresso-deep transition-all hover:brightness-105"
                 >
                   {isRunning ? (

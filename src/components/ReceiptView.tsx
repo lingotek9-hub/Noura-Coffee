@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -32,19 +32,58 @@ export default function ReceiptView({
   onEditOrder,
   onBackToStore,
 }: ReceiptViewProps) {
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const whatsappUrl = buildDetailedWhatsAppOrderUrl(order);
   const selectedZone = getZoneById(order.customer.zoneId);
 
   const handleCopyInvoice = async () => {
+    const message = formatConfirmedOrderMessage(order);
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(formatConfirmedOrderMessage(order));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(message);
+        ok = true;
+      }
     } catch {
-      setCopied(false);
+      ok = false;
     }
+
+    if (!ok) {
+      let textarea: HTMLTextAreaElement | null = null;
+      try {
+        textarea = document.createElement('textarea');
+        textarea.value = message;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        document.body.appendChild(textarea);
+        textarea.select();
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      } finally {
+        if (textarea && textarea.parentNode) {
+          textarea.parentNode.removeChild(textarea);
+        }
+      }
+    }
+
+    setCopyState(ok ? 'copied' : 'failed');
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => setCopyState('idle'), 2200);
   };
 
   return (
@@ -195,10 +234,15 @@ export default function ReceiptView({
               onClick={handleCopyInvoice}
               className="inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-gold/35 px-5 py-3 font-display text-sm font-bold text-latte transition-colors hover:border-gold hover:text-gold"
             >
-              {copied ? (
+              {copyState === 'copied' ? (
                 <>
                   <Check className="h-4 w-4 text-whatsapp" aria-hidden="true" />
                   <span>تم نسخ الفاتورة</span>
+                </>
+              ) : copyState === 'failed' ? (
+                <>
+                  <Copy className="h-4 w-4 text-red-300" aria-hidden="true" />
+                  <span className="text-red-200">تعذّر النسخ، استخدم واتساب</span>
                 </>
               ) : (
                 <>

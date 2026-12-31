@@ -55,13 +55,18 @@ export default function CartDrawer({
 }: CartDrawerProps) {
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onCloseDrawer();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen, onCloseDrawer]);
 
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -75,16 +80,16 @@ export default function CartDrawer({
 
   return (
     <>
-      {/* Instant Confirmation Toast */}
+      {/* Instant Confirmation Toast positioned cleanly above MobileBottomNav */}
       {toast && toastProduct && !isOpen && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed start-4 z-40 max-w-sm transition-all duration-200 sm:start-6 ${
-            showMobileBar && totalCount > 0 ? 'bottom-20 sm:bottom-6' : 'bottom-5 sm:bottom-6'
+          className={`fixed inset-x-3 z-40 mx-auto max-w-sm transition-all duration-200 sm:inset-x-auto sm:start-6 ${
+            showMobileBar ? 'top-[66px] sm:bottom-6 sm:top-auto' : 'top-[66px] sm:bottom-6 sm:top-auto'
           }`}
         >
-          <div className="glass-card-featured flex items-center gap-3 rounded-2xl px-4 py-3">
+          <div className="flex items-center gap-3 rounded-2xl border border-gold/55 bg-espresso-deep px-4 py-3 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.92)]">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-whatsapp" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="font-display text-xs font-bold text-latte">
@@ -100,7 +105,7 @@ export default function CartDrawer({
                 onDismissToast();
                 onOpenDrawer();
               }}
-              className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-gold/20 px-3 py-1.5 font-display text-xs font-bold text-gold transition-colors hover:bg-gold hover:text-espresso-deep"
+              className="min-h-[38px] shrink-0 whitespace-nowrap rounded-lg bg-gold/20 px-3 py-1.5 font-display text-xs font-bold text-gold transition-colors hover:bg-gold hover:text-espresso-deep"
             >
               عرض السلة
             </button>
@@ -108,7 +113,7 @@ export default function CartDrawer({
               type="button"
               onClick={onDismissToast}
               aria-label="إغلاق الإشعار"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-latte-dim transition-colors hover:text-latte"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-latte-dim transition-colors hover:text-latte"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -116,44 +121,10 @@ export default function CartDrawer({
         </div>
       )}
 
-      {/* Compact Mobile Bottom Order Bar (<= 52px height to stay well within 15% mobile sticky cap) */}
-      {showMobileBar && totalCount > 0 && !isOpen && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gold/30 bg-espresso-deep/95 px-4 py-2 sm:hidden">
-          <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={onOpenDrawer}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
-            >
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold/20 font-display text-xs font-extrabold text-gold tabular-nums">
-                {totalCount}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate font-display text-xs font-bold text-latte">
-                  سلة الطلب · <span className="text-gold tabular-nums">{formatSdg(subtotalSdg)}</span>
-                </p>
-                <p className="truncate font-body text-[11px] text-latte-dim">
-                  اضغط لمراجعة العبوات أو إتمام الطلب
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={onProceedToCheckout}
-              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-l from-gold-soft to-gold px-3.5 py-1.5 font-display text-xs font-extrabold text-espresso-deep"
-            >
-              <span>إتمام الطلب</span>
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Slide-Over RTL Cart Drawer */}
+      {/* Mobile Bottom Sheet / Desktop Slide-Over RTL Cart Drawer */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end"
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
           role="dialog"
           aria-modal="true"
           aria-label="سلة طلب نورة كوفي"
@@ -165,9 +136,14 @@ export default function CartDrawer({
             className="fixed inset-0 bg-black/75 transition-opacity"
           />
 
-          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-s border-gold/30 bg-espresso-deep text-latte shadow-2xl">
+          <aside className="animate-sheet-up relative z-10 flex max-h-[86dvh] w-full flex-col rounded-t-[28px] border-t border-gold/35 bg-espresso-deep text-latte shadow-2xl sm:h-full sm:max-h-none sm:max-w-md sm:rounded-none sm:border-s sm:border-t-0 sm:border-gold/30">
+            {/* Mobile Sheet Grab Handle */}
+            <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-gold/40" />
+            </div>
+
             {/* Drawer Header */}
-            <div className="flex items-center justify-between border-b border-gold/20 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-gold/20 px-5 py-3.5 sm:py-4">
               <div className="flex items-center gap-2.5">
                 <ShoppingBag className="h-5 w-5 text-gold" aria-hidden="true" />
                 <div>
@@ -346,7 +322,7 @@ export default function CartDrawer({
             </div>
 
             {/* Drawer Footer */}
-            <div className="border-t border-gold/20 bg-espresso/95 px-5 py-4">
+            <div className="pb-safe-lg border-t border-gold/20 bg-espresso/95 px-5 pt-4 sm:pb-4">
               <div className="space-y-1.5 text-sm">
                 <div className="flex items-center justify-between font-body text-latte-dim">
                   <span>إجمالي العبوات ({totalCount})</span>

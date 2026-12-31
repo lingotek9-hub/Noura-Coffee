@@ -16,6 +16,7 @@ import {
   DEFAULT_FLAVOR,
   DELIVERY_FEE_DEFERRED_LABEL,
   DELIVERY_ZONES,
+  FIELD_LIMITS,
   FLAVORS,
   GRIND_OPTIONS,
   PICKUP_LOCATION_TEXT,
@@ -335,6 +336,8 @@ export default function CheckoutView({
                     id="customer-name"
                     type="text"
                     required
+                    maxLength={FIELD_LIMITS.customerName}
+                    autoComplete="name"
                     value={form.customerName}
                     onChange={(e) => {
                       onFormChange({ customerName: e.target.value });
@@ -360,14 +363,17 @@ export default function CheckoutView({
                   <input
                     id="customer-phone"
                     type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
                     dir="ltr"
                     required
+                    maxLength={FIELD_LIMITS.phone}
                     value={form.phone}
                     onChange={(e) => {
                       onFormChange({ phone: e.target.value });
                       clearFieldError('phone');
                     }}
-                    placeholder="0128095895"
+                    placeholder="0118222378"
                     className="min-h-[44px] w-full rounded-xl border border-gold/30 bg-espresso-deep/85 px-4 py-2.5 text-end font-body text-sm text-latte tabular-nums placeholder:text-latte-dim/50 focus:border-gold focus:outline-none"
                   />
                   {errors.phone && (
@@ -463,6 +469,8 @@ export default function CheckoutView({
                       id="delivery-address"
                       rows={2}
                       required
+                      maxLength={FIELD_LIMITS.address}
+                      autoComplete="street-address"
                       value={form.address}
                       onChange={(e) => {
                         onFormChange({ address: e.target.value });
@@ -544,6 +552,7 @@ export default function CheckoutView({
                     <input
                       id="bankak-ref"
                       type="text"
+                      maxLength={FIELD_LIMITS.bankakRef}
                       value={form.bankakRef}
                       onChange={(e) => onFormChange({ bankakRef: e.target.value })}
                       placeholder="يمكنك كتابة رقم الإشعار الآن أو إرساله عبر واتساب"
@@ -563,6 +572,7 @@ export default function CheckoutView({
                 <textarea
                   id="order-notes"
                   rows={2}
+                  maxLength={FIELD_LIMITS.notes}
                   value={form.notes}
                   onChange={(e) => onFormChange({ notes: e.target.value })}
                   placeholder="مثال: وقت التوصيل المفضل أو أي تفاصيل خاصة بالتغليف"

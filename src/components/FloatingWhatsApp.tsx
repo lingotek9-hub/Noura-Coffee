@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, MessageCircle, X } from 'lucide-react';
 import { DISPLAY_PHONE, buildWhatsAppInquiryUrl } from '../utils/storeLogic';
 
@@ -26,11 +26,31 @@ const QUICK_INQUIRIES = [
 
 export default function FloatingWhatsApp({ elevatedOnMobile }: FloatingWhatsAppProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [isOpen]);
 
   return (
     <div
-      className={`fixed end-4 z-30 flex flex-col items-end sm:bottom-6 sm:end-6 ${
-        elevatedOnMobile ? 'bottom-16' : 'bottom-4'
+      ref={containerRef}
+      className={`fixed end-3.5 z-30 flex flex-col items-end sm:bottom-6 sm:end-6 ${
+        elevatedOnMobile ? 'bottom-[74px]' : 'bottom-[74px]'
       }`}
     >
       {isOpen && (
@@ -92,7 +112,7 @@ export default function FloatingWhatsApp({ elevatedOnMobile }: FloatingWhatsAppP
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-label="تواصل سريع عبر واتساب"
-        className="hover-whatsapp-glow inline-flex h-12 w-12 items-center justify-center rounded-full border border-whatsapp/50 bg-whatsapp text-espresso-deep shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95 sm:h-auto sm:w-auto sm:gap-2 sm:px-4 sm:py-2.5"
+        className="hover-whatsapp-glow inline-flex h-11 w-11 items-center justify-center rounded-full border border-whatsapp/50 bg-whatsapp text-espresso-deep shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95 sm:h-auto sm:w-auto sm:gap-2 sm:px-4 sm:py-2.5"
       >
         <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className="hidden whitespace-nowrap font-display text-xs font-extrabold sm:inline">

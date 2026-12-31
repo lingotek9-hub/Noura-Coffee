@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DELIVERY_FEE_DEFERRED_LABEL,
   DELIVERY_ZONES,
+  DISPLAY_PHONE,
   FAQ_ITEMS,
   FLAVORS,
   INITIAL_CHECKOUT_FORM,
@@ -32,25 +33,25 @@ test('PRODUCTS catalog defines the exact three requested pouch sizes with update
   );
   assert.deepEqual(
     PRODUCTS.map((p) => p.priceSdg),
-    [24000, 12000, 6000]
+    [25000, 15000, 7000]
   );
 });
 
-test('FLAVORS catalog includes all four requested flavors and applies symbolic spice surcharges', () => {
+test('FLAVORS catalog includes all four requested flavors and applies unified +1,000 SDG spice surcharge', () => {
   assert.deepEqual(
     FLAVORS.map((f) => f.label),
     ['سادة (موية وبن)', 'زنجبيل (جبنة بي دوا)', 'هبهان', 'قرفة']
   );
 
   // Plain keeps base prices
-  assert.equal(getProductUnitPrice('200g', 'plain'), 24000);
-  assert.equal(getProductUnitPrice('100g', 'plain'), 12000);
-  assert.equal(getProductUnitPrice('50g', 'plain'), 6000);
+  assert.equal(getProductUnitPrice('200g', 'plain'), 25000);
+  assert.equal(getProductUnitPrice('100g', 'plain'), 15000);
+  assert.equal(getProductUnitPrice('50g', 'plain'), 7000);
 
-  // Spiced flavors add proportional symbolic surcharge (+2000 / +1000 / +500)
+  // Spiced flavors add unified +1,000 SDG surcharge across all pouch sizes
   assert.equal(getProductUnitPrice('200g', 'ginger'), 26000);
-  assert.equal(getProductUnitPrice('100g', 'cardamom'), 13000);
-  assert.equal(getProductUnitPrice('50g', 'cinnamon'), 6500);
+  assert.equal(getProductUnitPrice('100g', 'cardamom'), 16000);
+  assert.equal(getProductUnitPrice('50g', 'cinnamon'), 8000);
 });
 
 test('DELIVERY_ZONES restricts delivery options to Khartoum, Bahri, Omdurman, and Northern State without preset fees', () => {
@@ -62,7 +63,7 @@ test('DELIVERY_ZONES restricts delivery options to Khartoum, Bahri, Omdurman, an
 });
 
 test('formatSdg formats integer Sudanese pound amounts cleanly', () => {
-  assert.equal(formatSdg(24000), '24,000 ج.س');
+  assert.equal(formatSdg(25000), '25,000 ج.س');
   assert.equal(formatSdg(0), '0 ج.س');
 });
 
@@ -96,13 +97,13 @@ test('calculateOrderTotals computes subtotal with spiced flavor prices and defer
 
   const khartoumDelivery = calculateOrderTotals(items, 'delivery', 'khartoum');
   assert.equal(khartoumDelivery.itemsCount, 3);
-  assert.equal(khartoumDelivery.subtotalSdg, 58000); // 2 * 26000 + 6000
+  assert.equal(khartoumDelivery.subtotalSdg, 59000); // 2 * 26000 + 7000
   assert.equal(khartoumDelivery.deliveryFeeSdg, 0);
-  assert.equal(khartoumDelivery.grandTotalSdg, 58000);
+  assert.equal(khartoumDelivery.grandTotalSdg, 59000);
 
   const directPickup = calculateOrderTotals(items, 'pickup', 'khartoum');
   assert.equal(directPickup.deliveryFeeSdg, 0);
-  assert.equal(directPickup.grandTotalSdg, 58000);
+  assert.equal(directPickup.grandTotalSdg, 59000);
 });
 
 test('validateCheckoutForm enforces required customer, phone, and delivery address fields', () => {
@@ -116,7 +117,7 @@ test('validateCheckoutForm enforces required customer, phone, and delivery addre
     {
       ...INITIAL_CHECKOUT_FORM,
       customerName: 'أحمد محمد',
-      phone: '0128095895',
+      phone: '0118222378',
       fulfillment: 'pickup',
       address: '',
     },
@@ -177,6 +178,8 @@ test('clamp01 and computeScrollChoreography behave deterministically', () => {
 });
 
 test('recommendCoffeeBundle maps occasion, brew method, and taste to exact product, flavor, grind, and price', () => {
+  assert.equal(WHATSAPP_NUMBER, '249118222378');
+  assert.equal(DISPLAY_PHONE, '0118222378');
   const dailyGinger = recommendCoffeeBundle({
     occasion: 'daily_wansa',
     brew: 'jebena_traditional',
@@ -195,7 +198,7 @@ test('recommendCoffeeBundle maps occasion, brew method, and taste to exact produ
   assert.equal(workPlainFilter.productId, '100g');
   assert.equal(workPlainFilter.flavor, 'plain');
   assert.equal(workPlainFilter.grind, 'medium_drip');
-  assert.equal(workPlainFilter.unitPriceSdg, 12000);
+  assert.equal(workPlainFilter.unitPriceSdg, 15000);
 
   const tastingCardamomWhole = recommendCoffeeBundle({
     occasion: 'hospitality_tasting',
@@ -205,7 +208,7 @@ test('recommendCoffeeBundle maps occasion, brew method, and taste to exact produ
   assert.equal(tastingCardamomWhole.productId, '50g');
   assert.equal(tastingCardamomWhole.flavor, 'cardamom');
   assert.equal(tastingCardamomWhole.grind, 'whole_bean');
-  assert.equal(tastingCardamomWhole.unitPriceSdg, 6500);
+  assert.equal(tastingCardamomWhole.unitPriceSdg, 8000);
 });
 
 test('calculateJebenaRecipe clamps cups between 2 and 6 and computes exact grams and water ml', () => {
@@ -237,5 +240,76 @@ test('buildWhatsAppInquiryUrl encodes custom inquiry or default message cleanly'
   const custom = buildWhatsAppInquiryUrl('مرحباً، أود الاستفسار عن طلبات الجملة');
   assert.ok(custom.startsWith(`https://wa.me/${WHATSAPP_NUMBER}?text=`));
   assert.match(decodeURIComponent(custom), /طلبات الجملة/);
+});
+
+test('validateCheckoutForm accepts Arabic-Indic phone digits and rejects oversized/empty input', () => {
+  const arabicPhoneErrors = validateCheckoutForm(
+    {
+      ...INITIAL_CHECKOUT_FORM,
+      customerName: 'فاطمة حسن',
+      phone: '٠١١٨٢٢٢٣٧٨',
+      fulfillment: 'pickup',
+    },
+    [{ productId: '200g', flavor: 'plain', quantity: 1, grind: 'jebena_fine' }]
+  );
+  assert.deepEqual(arabicPhoneErrors, {});
+
+  const badControlChars = validateCheckoutForm(
+    {
+      ...INITIAL_CHECKOUT_FORM,
+      customerName: '\u0000\u0007',
+      phone: '123',
+      fulfillment: 'delivery',
+      zoneId: 'khartoum',
+      address: '   ',
+    },
+    [{ productId: '50g', flavor: 'plain', quantity: Number.NaN, grind: 'jebena_fine' }]
+  );
+  assert.ok(badControlChars.items);
+  assert.ok(badControlChars.customerName);
+  assert.ok(badControlChars.phone);
+  assert.ok(badControlChars.address);
+});
+
+test('calculateOrderTotals and normalizeCartItems safely guard against NaN and excessive quantities', () => {
+  const normalized = normalizeCartItems([
+    { productId: '100g', flavor: 'ginger', quantity: Number.NaN, grind: 'jebena_fine' },
+    { productId: '50g', flavor: 'plain', quantity: 999, grind: 'whole_bean' },
+  ]);
+  assert.equal(normalized[0].quantity, 1);
+  assert.equal(normalized[1].quantity, 99);
+
+  const totals = calculateOrderTotals(
+    [{ productId: '200g', flavor: 'plain', quantity: Number.NaN, grind: 'jebena_fine' }],
+    'pickup',
+    'khartoum'
+  );
+  assert.equal(totals.itemsCount, 0);
+  assert.equal(totals.subtotalSdg, 0);
+});
+
+test('buildDetailedWhatsAppOrderUrl strips control characters and caps oversized messages safely', () => {
+  const hugeNotes = 'أ'.repeat(1200) + '\u0000\u0008';
+  const url = buildDetailedWhatsAppOrderUrl({
+    orderCode: 'NR-2026-8842AB',
+    createdAtIso: '2026-12-31T08:00:00.000Z',
+    items: [{ productId: '200g', flavor: 'cinnamon', quantity: 1, grind: 'jebena_fine' }],
+    totals: calculateOrderTotals(
+      [{ productId: '200g', flavor: 'cinnamon', quantity: 1, grind: 'jebena_fine' }],
+      'delivery',
+      'khartoum'
+    ),
+    customer: {
+      ...INITIAL_CHECKOUT_FORM,
+      customerName: 'عمر فتحي',
+      phone: '٠١١٨٢٢٢٣٧٨',
+      address: 'الرياض — شارع المشتل',
+      notes: hugeNotes,
+    },
+  });
+  const decoded = decodeURIComponent(url.split('?text=')[1]);
+  assert.ok(!decoded.includes('\u0000'));
+  assert.ok(decoded.includes('0118222378'));
+  assert.ok(decoded.length <= 1800);
 });
 

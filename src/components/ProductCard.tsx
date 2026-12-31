@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Plus, ShoppingBag } from 'lucide-react';
 import {
   DEFAULT_FLAVOR,
@@ -24,6 +24,15 @@ export default function ProductCard({
 }: ProductCardProps) {
   const [selectedFlavor, setSelectedFlavor] = useState<FlavorId>(DEFAULT_FLAVOR);
   const [justAdded, setJustAdded] = useState(false);
+  const addedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current !== null) {
+        window.clearTimeout(addedTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeFlavor = getFlavorById(selectedFlavor);
   const unitPrice = getProductUnitPrice(product.id, selectedFlavor);
@@ -32,7 +41,10 @@ export default function ProductCard({
   const handleAdd = () => {
     onAddToOrder(product.id, selectedFlavor);
     setJustAdded(true);
-    window.setTimeout(() => setJustAdded(false), 1400);
+    if (addedTimerRef.current !== null) {
+      window.clearTimeout(addedTimerRef.current);
+    }
+    addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 1400);
   };
 
   const isFeatured = product.id === '200g';
@@ -89,7 +101,7 @@ export default function ProductCard({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedFlavor(flavor.id)}
-                  className={`flex min-h-[54px] flex-col items-center justify-center rounded-2xl border px-2.5 py-2 text-center transition-all duration-150 active:scale-[0.97] ${
+                  className={`flex min-h-[58px] flex-col items-center justify-center rounded-2xl border px-2.5 py-2 text-center transition-all duration-150 active:scale-[0.97] ${
                     isSelected
                       ? 'border-gold bg-gold/20 text-gold shadow-[inset_0_1px_0_rgba(232,200,116,0.28)]'
                       : 'border-gold/20 bg-espresso-deep/65 text-latte-dim hover:border-gold/45 hover:text-latte'
@@ -100,13 +112,21 @@ export default function ProductCard({
                     <span>{flavor.name}</span>
                   </span>
                   <span
-                    className={`mt-0.5 font-body text-[11px] leading-tight ${
+                    className={`mt-0.5 font-body text-[11px] leading-tight tabular-nums ${
                       isSelected ? 'text-gold-soft' : 'text-latte-dim/75'
                     }`}
                   >
-                    {flavor.id === 'plain' || flavor.id === 'ginger'
-                      ? `(${flavor.subtitle})`
-                      : flavor.subtitle}
+                    {flavor.id === 'plain' ? (
+                      '(موية وبن)'
+                    ) : (
+                      <>
+                        {flavor.id === 'ginger' ? `(${flavor.subtitle})` : flavor.subtitle}{' '}
+                        <span aria-hidden="true">·</span>{' '}
+                        <span dir="ltr" className="inline-block">
+                          +1,000
+                        </span>
+                      </>
+                    )}
                   </span>
                 </button>
               );

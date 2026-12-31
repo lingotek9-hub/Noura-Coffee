@@ -17,14 +17,14 @@ import CheckoutView from './components/CheckoutView';
 import ReceiptView from './components/ReceiptView';
 import CartDrawer, { type CartToastState } from './components/CartDrawer';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
+import MobileBottomNav from './components/MobileBottomNav';
 import {
   DEFAULT_FLAVOR,
   INITIAL_CHECKOUT_FORM,
   addOrIncrementCartItem,
   calculateOrderTotals,
   generateOrderCode,
-  getZoneById,
-  normalizeCartItems,
+  getProductUnitPrice,
   type AppView,
   type CheckoutFormState,
   type ConfirmedOrder,
@@ -34,65 +34,39 @@ import {
   type ProductItem,
 } from './utils/storeLogic';
 
-const STORAGE_CART_KEY = 'noura_coffee_cart_v1';
-const STORAGE_FORM_KEY = 'noura_coffee_form_v1';
-const STORAGE_LAST_ORDER_KEY = 'noura_coffee_last_order_v1';
-
-function readStoredJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
+const LEGACY_STORAGE_KEYS = [
+  'noura_coffee_cart_v1',
+  'noura_coffee_form_v1',
+  'noura_coffee_last_order_v1',
+] as const;
 
 export default function App() {
-  const [activeView, setActiveView] = useState<AppView>(() => {
-    const hash = window.location.hash;
-    if (hash === '#checkout') return 'checkout';
-    if (hash === '#receipt') return 'receipt';
-    return 'storefront';
-  });
-
-  const [cartItems, setCartItems] = useState<OrderCartItem[]>(() =>
-    normalizeCartItems(readStoredJson<Partial<OrderCartItem>[]>(STORAGE_CART_KEY, []))
-  );
-
-  const [checkoutForm, setCheckoutForm] = useState<CheckoutFormState>(() => {
-    const stored = readStoredJson<CheckoutFormState>(STORAGE_FORM_KEY, INITIAL_CHECKOUT_FORM);
-    const validZone = getZoneById(stored.zoneId) ? stored.zoneId : INITIAL_CHECKOUT_FORM.zoneId;
-    return { ...INITIAL_CHECKOUT_FORM, ...stored, zoneId: validZone };
-  });
-
-  const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(() => {
-    const stored = readStoredJson<ConfirmedOrder | null>(STORAGE_LAST_ORDER_KEY, null);
-    if (!stored) return null;
-    return {
-      ...stored,
-      items: normalizeCartItems(stored.items),
-    };
-  });
-
+  const [activeView, setActiveView] = useState<AppView>('storefront');
+  const [cartItems, setCartItems] = useState<OrderCartItem[]>([]);
+  const [checkoutForm, setCheckoutForm] = useState<CheckoutFormState>(INITIAL_CHECKOUT_FORM);
+  const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const [cartToast, setCartToast] = useState<CartToastState | null>(null);
+  const [activeSection, setActiveSection] = useState<string>('hero');
 
+  // Reset legacy saved state, hash, and scroll offset on every page load/refresh
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_CART_KEY, JSON.stringify(cartItems));
+      LEGACY_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage access errors
     }
-  }, [cartItems]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_FORM_KEY, JSON.stringify(checkoutForm));
-    } catch {
-      // Ignore storage quota errors
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
     }
-  }, [checkoutForm]);
+
+    if (window.location.hash && window.location.hash !== '#') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, []);
 
   useEffect(() => {
     if (!cartToast) return;
@@ -104,6 +78,7 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
+      setIsCartDrawerOpen(false);
       const hash = window.location.hash;
       if (hash === '#checkout') setActiveView('checkout');
       else if (hash === '#receipt' && confirmedOrder) setActiveView('receipt');
@@ -112,6 +87,29 @@ export default function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [confirmedOrder]);
+
+  useEffect(() => {
+    if (activeView !== 'storefront' || typeof IntersectionObserver === 'undefined') return;
+    const sectionIds = ['hero', 'experience', 'store', 'ritual', 'trust', 'faq'];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target.id) {
+          setActiveSection(visible.target.id);
+        }
+      },
+      { threshold: [0.25, 0.5, 0.75], rootMargin: '-12% 0px -30% 0px' }
+    );
+
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, [activeView]);
 
   const navigateView = (view: AppView) => {
     setIsCartDrawerOpen(false);
@@ -203,15 +201,14 @@ export default function App() {
       customer: { ...checkoutForm },
     };
     setConfirmedOrder(nextOrder);
-    try {
-      window.localStorage.setItem(STORAGE_LAST_ORDER_KEY, JSON.stringify(nextOrder));
-    } catch {
-      // Ignore storage quota errors
-    }
     navigateView('receipt');
   };
 
   const totalItemsCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotalSdg = cartItems.reduce(
+    (sum, item) => sum + getProductUnitPrice(item.productId, item.flavor ?? DEFAULT_FLAVOR) * item.quantity,
+    0
+  );
 
   return (
     <div className="bg-espresso-fade relative min-h-screen overflow-x-clip">
@@ -312,6 +309,23 @@ export default function App() {
       {!isCartDrawerOpen && (
         <FloatingWhatsApp
           elevatedOnMobile={activeView === 'storefront' && totalItemsCount > 0}
+        />
+      )}
+
+      {!isCartDrawerOpen && (
+        <MobileBottomNav
+          activeView={activeView}
+          activeSection={activeSection}
+          cartCount={totalItemsCount}
+          cartSubtotalSdg={cartSubtotalSdg}
+          onNavigateSection={handleNavigateSection}
+          onOpenCart={() => {
+            if (activeView === 'storefront') {
+              setIsCartDrawerOpen(true);
+            } else {
+              navigateView('checkout');
+            }
+          }}
         />
       )}
     </div>

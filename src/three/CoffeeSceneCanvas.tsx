@@ -4,8 +4,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { ASSETS, computeScrollChoreography } from '../utils/storeLogic';
 import {
   createBrushedFoilTexture,
+  createClearFilmSheenTexture,
   createCoffeeBeanGeometry,
   createContactShadowTexture,
+  createGroundCoffeeTextures,
+  createStickerAlphaMap,
 } from './proceduralTextures';
 import { createNouraCoffeePouch } from './pouchModel';
 
@@ -105,12 +108,12 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
     roomEnv.dispose();
     pmremGenerator.dispose();
 
-    // 3-Point Warm/Cool Studio Lighting Rig (<= 1 shadow caster)
-    const hemiLight = new THREE.HemisphereLight(0xbcd0e8, 0x2b160a, 0.65);
+    // 3-Point Warm/Cool Studio Lighting Rig (sculpted shading on brushed silver foil + warm coffee)
+    const hemiLight = new THREE.HemisphereLight(0xd0dce8, 0x2f190c, 0.62);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.85);
-    keyLight.position.set(3.4, 4.8, 4.2);
+    const keyLight = new THREE.DirectionalLight(0xfff4df, 1.55);
+    keyLight.position.set(3.6, 4.4, 4.4);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 0.5;
@@ -123,12 +126,24 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.SpotLight(0xd4af37, 2.6, 18, Math.PI / 4, 0.85, 1.2);
-    rimLight.position.set(-3.6, 2.8, -3.5);
+    const fillLight = new THREE.DirectionalLight(0xbfd3e8, 0.48);
+    fillLight.position.set(-4.2, 1.4, 3.2);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.SpotLight(0xd4af37, 2.5, 18, Math.PI / 4, 0.85, 1.2);
+    rimLight.position.set(-3.4, 2.8, -3.4);
     scene.add(rimLight);
 
     // Procedural Textures & Sticker Artwork
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const brushedFoilMap = createBrushedFoilTexture();
+    const { colorMap: groundCoffeeColorMap, bumpMap: groundCoffeeBumpMap } =
+      createGroundCoffeeTextures();
+    groundCoffeeColorMap.anisotropy = maxAniso;
+    groundCoffeeBumpMap.anisotropy = maxAniso;
+    const clearFilmSheenMap = createClearFilmSheenTexture();
+    const stickerAlphaMap = createStickerAlphaMap();
+    stickerAlphaMap.anisotropy = maxAniso;
     const contactShadowTex = createContactShadowTexture();
 
     const texLoader = new THREE.TextureLoader();
@@ -136,13 +151,20 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
       if (reduceMotion) renderSingleFrame();
     });
     stickerTexture.colorSpace = THREE.SRGBColorSpace;
-    stickerTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    stickerTexture.anisotropy = maxAniso;
 
-    // Composite 7-Part Pouch Assembly
-    const pouchAssembly = createNouraCoffeePouch(stickerTexture, brushedFoilMap);
+    // Composite Silver Stand-Up Pouch Assembly with Clear Ground-Coffee Window
+    const pouchAssembly = createNouraCoffeePouch({
+      stickerTexture,
+      stickerAlphaMap,
+      brushedFoilMap,
+      groundCoffeeColorMap,
+      groundCoffeeBumpMap,
+      clearFilmSheenMap,
+    });
     const isMobileInit = window.innerWidth < 1024;
-    pouchAssembly.group.position.set(isMobileInit ? 0 : -1.55, isMobileInit ? 1.08 : 0.05, 0);
-    pouchAssembly.group.scale.setScalar(isMobileInit ? 0.66 : 0.98);
+    pouchAssembly.group.position.set(isMobileInit ? 0 : -1.55, isMobileInit ? 1.02 : 0.05, 0);
+    pouchAssembly.group.scale.setScalar(isMobileInit ? 0.54 : 0.98);
     scene.add(pouchAssembly.group);
 
     // Grounded Radial Contact Shadow Disc beneath the pouch
@@ -234,8 +256,22 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
       setWebglFailed(true);
     };
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => measureSections());
+      resizeObserver.observe(document.body);
+    }
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        lastTimeMs = performance.now();
+        measureSections();
+      }
+    };
+
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
     const startTimeMs = performance.now();
@@ -245,6 +281,16 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
 
     const updateScene = (delta: number, elapsed: number) => {
       const isMobile = window.innerWidth < 1024;
+      // Refresh metrics when returning from checkout/receipt views
+      const heroEl = document.getElementById('hero');
+      const expEl = document.getElementById('experience');
+      if (heroEl && expEl && !dimmedRef.current) {
+        sectionMetrics.heroTop = heroEl.offsetTop;
+        sectionMetrics.experienceTop = expEl.offsetTop;
+        const storeEl = document.getElementById('store');
+        if (storeEl) sectionMetrics.storeTop = storeEl.offsetTop;
+      }
+
       const choreography = computeScrollChoreography(
         window.scrollY,
         sectionMetrics.heroTop,
@@ -351,6 +397,10 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
 
     const tick = () => {
       if (disposed) return;
+      if (document.hidden) {
+        frameId = window.setTimeout(tick, 200);
+        return;
+      }
       const now = performance.now();
       const delta = Math.min((now - lastTimeMs) / 1000, 0.08);
       const elapsed = (now - startTimeMs) / 1000;
@@ -379,6 +429,8 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
       clearTimeout(frameId);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      resizeObserver?.disconnect();
       if (reduceMotion) {
         window.removeEventListener('scroll', renderSingleFrame);
       }
@@ -390,6 +442,10 @@ export default function CoffeeSceneCanvas({ dimmed = false }: CoffeeSceneCanvasP
       beanGeo.dispose();
       beanMat.dispose();
       brushedFoilMap.dispose();
+      groundCoffeeColorMap.dispose();
+      groundCoffeeBumpMap.dispose();
+      clearFilmSheenMap.dispose();
+      stickerAlphaMap.dispose();
       contactShadowTex.dispose();
       stickerTexture.dispose();
       envTarget.dispose();

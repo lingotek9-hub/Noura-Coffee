@@ -81,14 +81,20 @@ export interface ScrollChoreography {
   beanSpread: number;
 }
 
-export const WHATSAPP_NUMBER = '249128095895';
-export const DISPLAY_PHONE = '0128095895';
-export const INSTAGRAM_HANDLE = '@nouracoff';
-export const INSTAGRAM_URL = 'https://instagram.com/nouracoff';
+export const WHATSAPP_NUMBER = '249118222378';
+export const DISPLAY_PHONE = '0118222378';
 
 export const PICKUP_LOCATION_TEXT = 'نقطة استلام نورة كوفي — الخرطوم · يتم تنسيق موعد الاستلام المباشر معك عبر واتساب';
 export const BANKAK_ACCOUNT_INFO = 'تحويل عبر تطبيق بنك الخرطوم (بنكك): أرفق رقم الإشعار المرجعي أدناه أو أرسل صورة الإشعار عبر واتساب لتأكيد التجهيز فوراً.';
 export const DELIVERY_FEE_DEFERRED_LABEL = 'يُحدد لاحقاً';
+
+export const FIELD_LIMITS = {
+  customerName: 80,
+  phone: 20,
+  address: 200,
+  bankakRef: 48,
+  notes: 240,
+} as const;
 
 export const ASSETS = {
   logo: '/assets/aistudio/logo_f2e1e743.png',
@@ -135,9 +141,9 @@ export const FLAVORS: readonly FlavorOption[] = [
 ];
 
 export const SPICE_SURCHARGE_BY_PRODUCT: Record<ProductItem['id'], number> = {
-  '200g': 2000,
+  '200g': 1000,
   '100g': 1000,
-  '50g': 500,
+  '50g': 1000,
 };
 
 export const PRODUCTS: readonly ProductItem[] = [
@@ -148,7 +154,7 @@ export const PRODUCTS: readonly ProductItem[] = [
     description: 'العبوة الفاخرة لطقوس القهوة اليومية والونسة الأصيلة',
     usageTag: 'الأكثر طلباً · تحميص طازج',
     roastProfile: 'تحميص متوسط متقن يبرز إيحاءات الكراميل الدافئ والشوكولاتة الداكنة',
-    priceSdg: 24000,
+    priceSdg: 25000,
   },
   {
     id: '100g',
@@ -157,7 +163,7 @@ export const PRODUCTS: readonly ProductItem[] = [
     description: 'الحجم العملي المثالي لأوقات العمل والتركيز',
     usageTag: 'عملية · محكمة الإغلاق',
     roastProfile: 'نكهة سودانية أصيلة وقوام مخملي متوازن يرافق تفاصيل يومك',
-    priceSdg: 12000,
+    priceSdg: 15000,
   },
   {
     id: '50g',
@@ -166,7 +172,7 @@ export const PRODUCTS: readonly ProductItem[] = [
     description: 'للتذوق الأول ولحظات الضيافة السودانية الراقية',
     usageTag: 'حجم التذوق · ضيافة أنيقة',
     roastProfile: 'عبوة مخصصة لتجربة نكهة نورة الفريدة أو تقديمها كإهداء أنيق',
-    priceSdg: 6000,
+    priceSdg: 7000,
   },
 ];
 
@@ -238,17 +244,33 @@ export function getZoneById(zoneId: string): DeliveryZone | undefined {
   return DELIVERY_ZONES.find((z) => z.id === zoneId);
 }
 
+export function normalizeDigits(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+export function sanitizeTextField(value: string, maxLen: number): string {
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
 export function normalizeCartItems(rawItems: readonly Partial<OrderCartItem>[]): OrderCartItem[] {
   return rawItems
     .filter((item): item is Partial<OrderCartItem> & { productId: ProductItem['id'] } => Boolean(item?.productId))
-    .map((item) => ({
-      productId: getProductById(item.productId).id,
-      flavor: getFlavorById(item.flavor).id,
-      quantity: Math.max(1, Math.min(99, Math.floor(item.quantity ?? 1))),
-      grind: GRIND_OPTIONS.some((g) => g.id === item.grind)
-        ? (item.grind as GrindOptionId)
-        : 'jebena_fine',
-    }));
+    .map((item) => {
+      const safeQty = Number.isFinite(item.quantity) ? Math.floor(item.quantity as number) : 1;
+      return {
+        productId: getProductById(item.productId).id,
+        flavor: getFlavorById(item.flavor).id,
+        quantity: Math.max(1, Math.min(99, safeQty)),
+        grind: GRIND_OPTIONS.some((g) => g.id === item.grind)
+          ? (item.grind as GrindOptionId)
+          : 'jebena_fine',
+      };
+    });
 }
 
 export function addOrIncrementCartItem(
@@ -281,7 +303,8 @@ export function calculateOrderTotals(
   let subtotalSdg = 0;
 
   for (const item of items) {
-    const qty = Math.max(0, Math.floor(item.quantity));
+    if (!Number.isFinite(item.quantity)) continue;
+    const qty = Math.max(0, Math.min(99, Math.floor(item.quantity)));
     if (qty <= 0) continue;
     const unitPrice = getProductUnitPrice(item.productId, item.flavor ?? DEFAULT_FLAVOR);
     itemsCount += qty;
@@ -304,16 +327,17 @@ export function validateCheckoutForm(
 ): ValidationErrors {
   const errors: ValidationErrors = {};
 
-  const activeItems = items.filter((item) => item.quantity > 0);
+  const activeItems = items.filter((item) => Number.isFinite(item.quantity) && item.quantity > 0);
   if (activeItems.length === 0) {
     errors.items = 'يرجى اختيار عبوة واحدة على الأقل لإتمام الطلب.';
   }
 
-  if (form.customerName.trim().length < 2) {
+  const cleanName = sanitizeTextField(form.customerName, FIELD_LIMITS.customerName);
+  if (cleanName.length < 2) {
     errors.customerName = 'يرجى إدخال الاسم الكامل.';
   }
 
-  const digits = form.phone.replace(/[^\d]/g, '');
+  const digits = normalizeDigits(form.phone).replace(/[^\d]/g, '');
   if (digits.length < 9 || digits.length > 15) {
     errors.phone = 'يرجى إدخال رقم هاتف / واتساب صحيح (9 أرقام على الأقل).';
   }
@@ -322,7 +346,8 @@ export function validateCheckoutForm(
     if (!getZoneById(form.zoneId)) {
       errors.zoneId = 'يرجى اختيار منطقة التوصيل.';
     }
-    if (form.address.trim().length < 5) {
+    const cleanAddress = sanitizeTextField(form.address, FIELD_LIMITS.address);
+    if (cleanAddress.length < 5) {
       errors.address = 'يرجى كتابة العنوان التفصيلي أو أقرب معلم بارز للتوصيل.';
     }
   }
@@ -331,15 +356,24 @@ export function validateCheckoutForm(
 }
 
 export function generateOrderCode(timestampMs: number = Date.now()): string {
-  const suffix = String(timestampMs % 10000).padStart(4, '0');
-  return `NR-2026-${suffix}`;
+  const timeSuffix = String(Math.abs(Math.floor(timestampMs)) % 10000).padStart(4, '0');
+  let randomChars = '';
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(2);
+    globalThis.crypto.getRandomValues(bytes);
+    randomChars = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  } else {
+    randomChars = String(Math.floor(Math.random() * 100)).padStart(2, '0');
+  }
+  return `NR-2026-${timeSuffix}${randomChars.slice(0, 2)}`;
 }
 
 export function buildWhatsAppOrderUrl(productName?: string): string {
-  if (!productName || !productName.trim()) {
+  const safeName = productName ? sanitizeTextField(productName, 120) : '';
+  if (!safeName) {
     return `https://wa.me/${WHATSAPP_NUMBER}`;
   }
-  const message = `مرحباً نورة كوفي، أود طلب ${productName.trim()}...`;
+  const message = `مرحباً نورة كوفي، أود طلب ${safeName}...`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
@@ -368,7 +402,7 @@ export function formatConfirmedOrderMessage(order: ConfirmedOrder): string {
     const zone = getZoneById(order.customer.zoneId);
     lines.push(`طريقة الاستلام: توصيل للمنزل (${zone?.name ?? ''})`);
     lines.push(`رسوم التوصيل: ${DELIVERY_FEE_DEFERRED_LABEL}`);
-    lines.push(`العنوان: ${order.customer.address.trim()}`);
+    lines.push(`العنوان: ${sanitizeTextField(order.customer.address, FIELD_LIMITS.address)}`);
   } else {
     lines.push(`طريقة الاستلام: استلام مباشر (مجاني)`);
   }
@@ -379,21 +413,23 @@ export function formatConfirmedOrderMessage(order: ConfirmedOrder): string {
       : `الإجمالي النهائي: ${formatSdg(order.totals.grandTotalSdg)}`
   );
   lines.push('');
-  lines.push(`الاسم: ${order.customer.customerName.trim()}`);
-  lines.push(`الهاتف: ${order.customer.phone.trim()}`);
+  lines.push(`الاسم: ${sanitizeTextField(order.customer.customerName, FIELD_LIMITS.customerName)}`);
+  lines.push(`الهاتف: ${sanitizeTextField(normalizeDigits(order.customer.phone), FIELD_LIMITS.phone)}`);
+  const cleanRef = sanitizeTextField(order.customer.bankakRef, FIELD_LIMITS.bankakRef);
   lines.push(
     `وسيلة الدفع: ${
       order.customer.paymentMethod === 'bankak'
-        ? `تحويل بنكي عبر بنكك${order.customer.bankakRef.trim() ? ` (رقم المرجع: ${order.customer.bankakRef.trim()})` : ''}`
+        ? `تحويل بنكي عبر بنكك${cleanRef ? ` (رقم المرجع: ${cleanRef})` : ''}`
         : 'الدفع عند الاستلام'
     }`
   );
 
-  if (order.customer.notes.trim()) {
-    lines.push(`ملاحظات: ${order.customer.notes.trim()}`);
+  const cleanNotes = sanitizeTextField(order.customer.notes, FIELD_LIMITS.notes);
+  if (cleanNotes) {
+    lines.push(`ملاحظات: ${cleanNotes}`);
   }
 
-  return lines.join('\n');
+  return lines.join('\n').slice(0, 1800);
 }
 
 export function buildDetailedWhatsAppOrderUrl(order: ConfirmedOrder): string {
@@ -402,9 +438,10 @@ export function buildDetailedWhatsAppOrderUrl(order: ConfirmedOrder): string {
 }
 
 export function buildWhatsAppInquiryUrl(customPrompt?: string): string {
+  const safePrompt = customPrompt ? sanitizeTextField(customPrompt, 240) : '';
   const text =
-    customPrompt && customPrompt.trim().length > 0
-      ? customPrompt.trim()
+    safePrompt.length > 0
+      ? safePrompt
       : 'مرحباً نورة كوفي، لدي استفسار حول العبوات والطلب...';
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }
@@ -594,13 +631,13 @@ export function computeScrollChoreography(
   const exitTargetX = isMobileViewport ? 0 : -2.25;
 
   const pouchScale = lerp(
-    isMobileViewport ? 0.66 : 0.98,
-    isMobileViewport ? 0.28 : 0.36,
+    isMobileViewport ? 0.54 : 0.98,
+    isMobileViewport ? 0.24 : 0.36,
     heroToExperience
   );
   const pouchOffsetX = lerp(baseRestX, exitTargetX, heroToExperience);
   const pouchOffsetY = lerp(
-    isMobileViewport ? 1.08 : 0.05,
+    isMobileViewport ? 1.02 : 0.05,
     isMobileViewport ? 2.85 : 2.35,
     heroToExperience
   );
